@@ -279,6 +279,18 @@ class CalculationInput extends Component {
         return !isValid && formatMessage(this.props.intl, "calculation", "validationFailed");
     }
 
+    // A hidden input cannot be corrected, so it must not block saving.
+    clearValidity = (inputName) => {
+        if (this.state.jsonExtValid[inputName] === false || this.state.requiredValid[inputName] === false) {
+            this.setState((state) => ({
+                jsonExtValid: { ...state.jsonExtValid, [inputName]: true },
+                requiredValid: state.requiredValid.hasOwnProperty(inputName)
+                    ? { ...state.requiredValid, [inputName]: true }
+                    : state.requiredValid,
+            }));
+        }
+    }
+
     relevance = (inputValue, inputRelevance) => {
         const relevance = String(inputRelevance).trim();
         if (relevance.toLowerCase() === BOOLEAN_TRUE) {
@@ -323,7 +335,9 @@ class CalculationInput extends Component {
     
                         if (!!input.relevance && !!value && value.hasOwnProperty(input.name)) {
                             let checkRelevance = this.relevance(value[input.name], input.relevance);
-                            if (!!checkRelevance) {
+                            if (!checkRelevance) {
+                                this.clearValidity(input.name);
+                            } else {
                                 switch (input.type) {
                                     case "number":
                                         inputs.push(
