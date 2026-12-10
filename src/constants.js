@@ -10,5 +10,7 @@ export const OBJECT_VARIABLE_NAME = "OBJECT";
 // PARAMS.<name> in a formula is the current value of another parameter of the same rule.
 export const PARAMS_PATH_REGEX = /PARAMS\.[A-Za-z0-9_]+/g;
 export const PARAMS_VARIABLE_NAME = "PARAMS";
+// A read-only input whose value is its formula (sent as the default value); it is not stored.
+export const COMPUTED_INPUT_TYPE = "computed";
 export const CONTEXT_PRODUCT = "product";
 export const CONTEXT_BENEFIT_PLAN = "benefitplan";
