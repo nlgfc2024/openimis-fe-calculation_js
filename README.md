@@ -31,3 +31,23 @@ None
 
 ## Configurations Options
 None
+
+## Calculation parameters
+
+The `*.calculation` contributions draw the inputs a calculation rule declares for an
+object (`calculationParams`) and store their values under
+`jsonExt.calculation_rule`. Each input's `relevance` (show/hide) and `condition`
+(validation) are spreadsheet formulas evaluated with `hot-formula-parser`. They may use:
+
+* `INPUT` in a `condition`, and `OBJECT` in a `relevance`: the input's own value;
+* `OBJECT.<path>`: a field of the edited object, for example `OBJECT.benefitPlan.code`;
+* `PARAMS.<name>`: the current value of another input of the same rule, for example
+  `AND(PARAMS.tranche=1, OBJECT.benefitPlan.code="UPG")`. Numeric text, such as a
+  select's stored `"1"`, counts as a number.
+
+An input whose `relevance` is false is hidden and no longer blocks saving.
+
+Besides `number`, `string`, `select` and `checkbox`, an input may be of type
+`computed`: a read-only value shown from the formula in its default value, for example
+`IF(PARAMS.tranche=2, 30, 70)`. Its value is not stored.
+
