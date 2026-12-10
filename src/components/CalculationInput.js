@@ -8,6 +8,7 @@ import { fetchCalculationParamsList, fetchLinkedClassList } from "../actions";
 import {
     BOOLEAN_TRUE,
     CALCULATION_RULE,
+    COMPUTED_INPUT_TYPE,
     INPUT_VARIABLE_NAME,
     JSON_EXT,
     OBJECT_FIELD_PATH_REGEX,
@@ -172,6 +173,8 @@ class CalculationInput extends Component {
         }
         let applyDefaultValue = false;
         this.state.calculationParamsList.forEach((input) => {
+            // A computed input's default value is its formula, and its value is never stored.
+            if (input.type === COMPUTED_INPUT_TYPE) return;
             if (!defaultValue[CALCULATION_RULE].hasOwnProperty(input.name)) {
                 applyDefaultValue = true;
                 switch (input.type) {
@@ -300,6 +303,14 @@ class CalculationInput extends Component {
         return !!result && result.error === null && !!result.result;
     }
 
+    computedValue = (formula) => {
+        const result = this.parseFormula(formula);
+        if (!result || result.error !== null || result.result === null || result.result === undefined) {
+            return "";
+        }
+        return String(result.result);
+    }
+
     inputs = () => {
         const { intl, rights, requiredRights, readOnly = false } = this.props;
         const { fetchedCalculationParamsList, calculationParamsList } = this.state;
@@ -333,12 +344,23 @@ class CalculationInput extends Component {
                                     : rights.includes(Number(input.rights[r]))
                             );
     
-                        if (!!input.relevance && !!value && value.hasOwnProperty(input.name)) {
+                        const isComputed = input.type === COMPUTED_INPUT_TYPE;
+                        if (!!input.relevance && !!value && (isComputed || value.hasOwnProperty(input.name))) {
                             let checkRelevance = this.relevance(value[input.name], input.relevance);
                             if (!checkRelevance) {
                                 this.clearValidity(input.name);
                             } else {
                                 switch (input.type) {
+                                    case COMPUTED_INPUT_TYPE:
+                                        inputs.push(
+                                            <TextInput
+                                                key={input.name}
+                                                label={input.label[intl.locale]}
+                                                value={this.computedValue(input.defaultValue)}
+                                                readOnly
+                                            />
+                                        );
+                                        break;
                                     case "number":
                                         inputs.push(
                                             <NumberInput
