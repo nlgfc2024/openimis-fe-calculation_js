@@ -7,3 +7,14 @@ export function parseBool(str) {
     }
   
 }
+
+// A parameter value as a formula variable: numeric text (a select's stored "1") becomes a number.
+export function toFormulaValue(value) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+  if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
+    return Number(value);
+  }
+  return value;
+}

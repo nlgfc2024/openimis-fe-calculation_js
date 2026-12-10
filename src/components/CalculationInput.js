@@ -13,10 +13,12 @@ import {
     OBJECT_FIELD_PATH_REGEX,
     OBJECT_FIELD_PATH_SEPARATOR,
     OBJECT_VARIABLE_NAME,
+    PARAMS_PATH_REGEX,
+    PARAMS_VARIABLE_NAME,
     RIGHT_READ,
     VARIABLE_NAME_SEPARATOR
 } from "../constants";
-import { parseBool } from "../utils";
+import { toFormulaValue } from "../utils";
 
 
 class CalculationInput extends Component {
@@ -214,30 +216,56 @@ class CalculationInput extends Component {
         return required;
     }
 
-    error = (inputName, inputValue, inputCondition) => {
+    /**
+     * Evaluate a formula with hot-formula-parser. Besides Excel functions it may use
+     * OBJECT.<path>, a field of the edited entity (e.g. OBJECT.benefitPlan.code), and
+     * PARAMS.<name>, the current value of another parameter of the same rule.
+     * ownVariableName/ownValue set the input's own value (INPUT or OBJECT).
+     */
+    parseFormula = (formula, ownVariableName = null, ownValue = null) => {
         const parser = new Parser();
+        let expression = String(formula);
+        (expression.match(OBJECT_FIELD_PATH_REGEX) || [])
+            .filter((objectFieldPath) => objectFieldPath.includes(OBJECT_FIELD_PATH_SEPARATOR))
+            .forEach((objectFieldPath) => {
+                const objectFieldPathSplit = objectFieldPath.split(OBJECT_FIELD_PATH_SEPARATOR);
+                objectFieldPathSplit.shift();
+                const variableName = objectFieldPathSplit.join(VARIABLE_NAME_SEPARATOR).toUpperCase();
+                expression = expression.replace(objectFieldPath, variableName);
+                let variableValue = this.props.entity;
+                objectFieldPathSplit.forEach((objectField) => {
+                    variableValue =
+                        !!variableValue && variableValue[objectField] !== null
+                            ? variableValue[objectField]
+                            : null;
+                });
+                parser.setVariable(variableName, variableValue);
+            });
+        const params = this.currentParams();
+        (expression.match(PARAMS_PATH_REGEX) || []).forEach((paramPath) => {
+            const paramName = paramPath.split(OBJECT_FIELD_PATH_SEPARATOR)[1];
+            const variableName = `${PARAMS_VARIABLE_NAME}${VARIABLE_NAME_SEPARATOR}${paramName}`.toUpperCase();
+            expression = expression.replace(paramPath, variableName);
+            parser.setVariable(variableName, toFormulaValue(params[paramName]));
+        });
+        if (!!ownVariableName) {
+            parser.setVariable(ownVariableName, ownValue);
+        }
+        return parser.parse(expression);
+    }
+
+    currentParams = () => {
+        try {
+            return (!!this.props.value && JSON.parse(this.props.value)[CALCULATION_RULE]) || {};
+        } catch (error) {
+            return {};
+        }
+    }
+
+    error = (inputName, inputValue, inputCondition) => {
         let isValid = true;
         if (!!inputCondition) {
-            let condition = inputCondition;
-            const objectFieldPaths = condition.match(OBJECT_FIELD_PATH_REGEX);
-            if (!!objectFieldPaths) {
-                objectFieldPaths.forEach((objectFieldPath) => {
-                    const objectFieldPathSplit = objectFieldPath.split(OBJECT_FIELD_PATH_SEPARATOR);
-                    objectFieldPathSplit.shift();
-                    const variableName = objectFieldPathSplit.join(VARIABLE_NAME_SEPARATOR).toUpperCase();
-                    condition = condition.replace(objectFieldPath, variableName);
-                    let variableValue = this.props.entity;
-                    objectFieldPathSplit.forEach((objectField) => {
-                        variableValue =
-                            !!variableValue && variableValue[objectField] !== null
-                                ? variableValue[objectField]
-                                : null;
-                    });
-                    parser.setVariable(variableName, variableValue);
-                });
-            }
-            parser.setVariable(INPUT_VARIABLE_NAME, inputValue);
-            const result = parser.parse(condition);
+            const result = this.parseFormula(inputCondition, INPUT_VARIABLE_NAME, inputValue);
             isValid = !!result && result.error === null && !!result.result;
         }
         if (this.state.jsonExtValid[inputName] !== isValid) {
@@ -252,37 +280,14 @@ class CalculationInput extends Component {
     }
 
     relevance = (inputValue, inputRelevance) => {
-        const parser = new Parser();
-        let isRelevance = inputRelevance;
-        let checkInputRelevance = String(inputRelevance);
-        if (checkInputRelevance !== 'true' && checkInputRelevance !== 'True') {
-            let relevance = inputRelevance;
-            const objectFieldPaths = relevance.match(OBJECT_FIELD_PATH_REGEX);
-            if (!!objectFieldPaths) {
-                objectFieldPaths.forEach((objectFieldPath) => {
-                    const objectFieldPathSplit = objectFieldPath.split(OBJECT_FIELD_PATH_SEPARATOR);
-                    objectFieldPathSplit.shift();
-                    const variableName = objectFieldPathSplit.join(VARIABLE_NAME_SEPARATOR).toUpperCase();
-                    relevance = relevance.replace(objectFieldPath, variableName);
-                    let variableValue = this.props.entity;
-                    objectFieldPathSplit.forEach((objectField) => {
-                        variableValue =
-                            !!variableValue && variableValue[objectField] !== null
-                                ? variableValue[objectField]
-                                : null;
-                        });
-                    parser.setVariable(variableName, variableValue);
-                    });
-            }
-            parser.setVariable(OBJECT_VARIABLE_NAME, inputValue);
-            const result = parser.parse(relevance);
-            isRelevance = !!result && result.error === null && !!result.result;
+        const relevance = String(inputRelevance).trim();
+        if (relevance.toLowerCase() === BOOLEAN_TRUE) {
+            return true;
         }
-        else{
-            inputRelevance = parseBool(inputRelevance)
-        }
-        return isRelevance 
+        const result = this.parseFormula(relevance, OBJECT_VARIABLE_NAME, inputValue);
+        return !!result && result.error === null && !!result.result;
     }
+
     inputs = () => {
         const { intl, rights, requiredRights, readOnly = false } = this.props;
         const { fetchedCalculationParamsList, calculationParamsList } = this.state;
@@ -318,8 +323,8 @@ class CalculationInput extends Component {
     
                         if (!!input.relevance && !!value && value.hasOwnProperty(input.name)) {
                             let checkRelevance = this.relevance(value[input.name], input.relevance);
-                            if (!!checkRelevance) {                   
-                                switch (input.type) {                    
+                            if (!!checkRelevance) {
+                                switch (input.type) {
                                     case "number":
                                         inputs.push(
                                             <NumberInput
