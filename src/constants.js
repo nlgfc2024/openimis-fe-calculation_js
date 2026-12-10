@@ -7,5 +7,8 @@ export const OBJECT_FIELD_PATH_SEPARATOR = ".";
 export const VARIABLE_NAME_SEPARATOR = "_";
 export const INPUT_VARIABLE_NAME = "INPUT";
 export const OBJECT_VARIABLE_NAME = "OBJECT";
+// PARAMS.<name> in a formula is the current value of another parameter of the same rule.
+export const PARAMS_PATH_REGEX = /PARAMS\.[A-Za-z0-9_]+/g;
+export const PARAMS_VARIABLE_NAME = "PARAMS";
 export const CONTEXT_PRODUCT = "product";
 export const CONTEXT_BENEFIT_PLAN = "benefitplan";
